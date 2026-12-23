@@ -1,4 +1,7 @@
-import hashlib, json, time, threading
+import hashlib
+import json
+import time
+import threading
 from collections import defaultdict, deque
 import httpx
 
@@ -6,6 +9,7 @@ BASE = "https://d2fx6o52qv8n2b.cloudfront.net"
 
 _calls = defaultdict(deque)   # recent request times, per API key
 _lock = threading.Lock()
+
 
 def _wait_for_slot(key):
     while True:
@@ -19,13 +23,15 @@ def _wait_for_slot(key):
             wait = 60 - (now - q[0])
         time.sleep(wait + 0.1)
 
+
 class TMSClient:
     def __init__(self, api_key, http=None):
         self.key = api_key
         self.http = http or httpx.Client(base_url=BASE, timeout=15)
 
     def _request(self, method, path, tries=6, **kw):
-        headers = {"Authorization": f"Bearer {self.key}", **kw.pop("headers", {})}
+        headers = {"Authorization": f"Bearer {self.key}",
+                   **kw.pop("headers", {})}
         for attempt in range(tries):
             _wait_for_slot(self.key)
             delay = min(2 ** attempt, 10)          # backoff: 1, 2, 4, 8, 10
@@ -47,7 +53,7 @@ class TMSClient:
         page = 1
         while page:                                # pagination
             data = self._request("GET", "/v1/ndr",
-                params={"status": status, "page": page, "per_page": 50})
+                                 params={"status": status, "page": page, "per_page": 50})
             yield from next(v for v in data.values() if isinstance(v, list))
             page = data.get("next_page")
 
