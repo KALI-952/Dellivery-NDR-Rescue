@@ -1,7 +1,9 @@
 import service
 import poller
+import ops
 import db
 from pydantic import BaseModel, Field
+from fastapi.responses import RedirectResponse
 from fastapi import FastAPI, Header, HTTPException
 import hmac
 import os
@@ -23,6 +25,13 @@ async def lifespan(app):
         stop.set()
 
 app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+
+app.include_router(ops.router)
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/docs")
 
 
 class Start(BaseModel):

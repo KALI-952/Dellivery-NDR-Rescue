@@ -1,3 +1,4 @@
+"""Local rules only: nothing here sends data outside the server."""
 import re
 
 

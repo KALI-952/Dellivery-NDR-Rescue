@@ -20,6 +20,11 @@ def mask(text):
         return "[hidden: address or number]"
     return re.sub(r"\d{4,}", "[number]", text)
 
+def record(conv, cid, sender, text):
+    """Real text goes to the encrypted chat; only masked text goes to the timeline."""
+    db.add_message(cid, sender, text)
+    db.add_event(conv, cid, sender, mask(text))
+
 class RecordingTMS:
     """Passes calls to the TMS and records every write on the timeline."""
     def __init__(self, tms, conv, cid):
@@ -60,7 +65,7 @@ def open_conversation(ndr, api_key):
         return cid, []
     text = T[lang][GREETING.get(ndr["reason_code"], "hello")]
     db.add_event(conv, cid, "started", ndr["reason_code"])
-    db.add_event(conv, cid, "agent", text)
+    record(conv, cid, "agent", text)
     return cid, [text]
 
 def follow_up(minutes, now=None):
@@ -69,10 +74,10 @@ def follow_up(minutes, now=None):
     for cid, stage in db.overdue(now - minutes * 60):
         with _locks[cid]:
             conv = db.load_conversation(cid)
-            if conv["closed"] or db.is_opted_out(conv["owner"], conv["phone_hash"]):
+            if conv["closed"] or conv.get("human") or db.is_opted_out(conv["owner"], conv["phone_hash"]):
                 db.finish_followup(cid)
             elif stage == "waiting" and db.move_followup(cid, "waiting", "reminded", now):
-                db.add_event(conv, cid, "reminder", T[conv["lang"]]["reminder"])
+                record(conv, cid, "reminder", T[conv["lang"]]["reminder"])
             elif stage == "reminded" and db.move_followup(cid, "reminded", "finished", now):
                 conv["closed"] = True
                 db.save_conversation(cid, conv)
@@ -83,11 +88,13 @@ def reply(cid, text):
         conv = db.load_conversation(cid)
         if conv is None:
             return None
-        db.add_event(conv, cid, "customer", mask(text))
+        record(conv, cid, "customer", text)
         db.finish_followup(cid)           # they replied: no reminder needed
         was_closed = conv["closed"]
         if is_stop(text):                 # remember first, even if the TMS is down
             db.add_opt_out(conv["owner"], conv["phone_hash"])
+        if conv.get("human") and not is_stop(text):
+            return []                     # a person is handling this chat
         tms = RecordingTMS(TMSClient(conv["api_key"]), conv, cid)
         try:
             replies = handle(conv, text, tms)
@@ -98,7 +105,24 @@ def reply(cid, text):
             db.add_event(conv, cid, "handoff", type(e).__name__)
         db.save_conversation(cid, conv)
         for r in replies:
-            db.add_event(conv, cid, "agent", mask(r))
+            record(conv, cid, "agent", r)
         if conv["closed"] and not was_closed:
             db.add_event(conv, cid, "closed")
         return replies
+
+def take_over(cid):
+    with _locks[cid]:
+        conv = db.load_conversation(cid)
+        conv["human"], conv["pending"] = True, None
+        db.save_conversation(cid, conv)
+        db.finish_followup(cid)
+        db.add_event(conv, cid, "takeover")
+
+def send_as_human(cid, text):
+    """False if the bot is still in charge or the customer has opted out."""
+    with _locks[cid]:
+        conv = db.load_conversation(cid)
+        if not conv.get("human") or db.is_opted_out(conv["owner"], conv["phone_hash"]):
+            return False
+        record(conv, cid, "human", text)
+        return True
