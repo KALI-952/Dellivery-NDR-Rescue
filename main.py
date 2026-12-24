@@ -1,30 +1,32 @@
-import os, uuid
+import hmac, os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+load_dotenv()                      # must run before db.py reads DATABASE_URL
 
-from agent import handle
-from replies import T
-from tms_client import TMSClient
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
 
-load_dotenv()
-app = FastAPI()
-conversations = {}   # in memory for now; database comes next
+import db
+import service
 
-GREETING = {"ADDRESS_ISSUE": "hello_address", "CUSTOMER_REFUSED": "hello_refused",
-            "COD_NOT_READY": "hello_cod"}
+if not os.getenv("APP_SECRET"):
+    raise RuntimeError("Set APP_SECRET in .env or in the hosting dashboard")
+
+app = FastAPI(title="Dellivery NDR Rescue")
 
 class Start(BaseModel):
-    awb: str
-    tms_api_key: str
+    awb: str = Field(min_length=1, max_length=64)
+    tms_api_key: str = Field(min_length=1, max_length=200)
 
 class Message(BaseModel):
-    text: str
+    text: str = Field(min_length=1, max_length=2000)
 
 def check_enabled():
     if os.getenv("EVAL_HOOKS") != "1":
         raise HTTPException(404)
+
+def wrap(cid, replies):
+    return {"conversation_id": cid, "messages": [{"text": r} for r in replies]}
 
 @app.get("/health")
 def health():
@@ -33,26 +35,23 @@ def health():
 @app.post("/api/eval/conversations")
 def start(req: Start):
     check_enabled()
-    tms = TMSClient(req.tms_api_key)
-    data = tms._request("GET", "/v1/ndr", params={"awb": req.awb})
-    found = next(v for v in data.values() if isinstance(v, list))
-    if not found:
+    result = service.start(req.awb, req.tms_api_key)
+    if result is None:
         raise HTTPException(404, "NDR not found")
-    ndr = found[0]
-    lang = ndr["customer"].get("preferred_language")
-    lang = lang if lang in T else "en"
-    cid = str(uuid.uuid4())
-    conversations[cid] = {"awb": req.awb, "ndr_id": ndr["ndr_id"],
-                          "city": ndr["address"]["city"], "lang": lang,
-                          "tms": tms, "pending": None, "closed": False}
-    text = T[lang][GREETING.get(ndr["reason_code"], "hello")]
-    return {"conversation_id": cid, "messages": [{"text": text}]}
+    return wrap(*result)
 
 @app.post("/api/eval/conversations/{cid}/messages")
 def message(cid: str, req: Message):
     check_enabled()
-    conv = conversations.get(cid)
-    if not conv:
-        raise HTTPException(404)
-    replies = handle(conv, req.text, conv["tms"])
-    return {"conversation_id": cid, "messages": [{"text": r} for r in replies]}
+    replies = service.reply(cid, req.text)
+    if replies is None:
+        raise HTTPException(404, "Conversation not found")
+    return wrap(cid, replies)
+
+@app.get("/api/shipments/{awb}/timeline")
+def shipment_timeline(awb: str, x_ops_token: str = Header(default="")):
+    token = os.getenv("OPS_TOKEN", "")
+    if not token or not hmac.compare_digest(x_ops_token.encode(), token.encode()):
+        raise HTTPException(401)
+    key = os.getenv("TMS_KEY", "")
+    return db.timeline(db.digest(key), awb)
