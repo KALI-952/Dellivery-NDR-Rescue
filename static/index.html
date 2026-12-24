@@ -40,7 +40,8 @@ async function show(){
  if(!cid)return;
  const msgs=await api("/api/chat/"+cid);
  $("log").replaceChildren(...msgs.map(m=>{const d=document.createElement("div");d.className="m "+m.sender;
-  d.textContent=(m.sender==="human"?"Agent: ":"")+m.text;return d}));
+    const who={customer:customer?"You: ":"Customer: ",human:customer?"Agent: ":"You: "};
+  d.textContent=(who[m.sender]||"")+m.text;return d}));
  $("log").scrollTop=1e9}
 async function refresh(){
  if(customer||!$("token").value)return;
