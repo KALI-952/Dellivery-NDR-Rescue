@@ -61,7 +61,7 @@ def serviceable(tms, pincode):
         if status in (400, 404, 422):
             return False
         raise
-        return data.get("valid") is not False and data.get("serviceable") is not False
+    return data.get("valid") is not False and data.get("serviceable") is not False
 
 
 def collect_address(conv, found, tms, say):
