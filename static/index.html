@@ -2,7 +2,8 @@
 <title>NDR Rescue</title>
 <style>
 body{font:15px system-ui,sans-serif;margin:0;background:#efeae2;color:#111}
-header{background:#075e54;color:#fff;padding:12px}
+header{background:#075e54;color:#fff;padding:16px;text-align:center}
+header h1{margin:0;font-size:26px;letter-spacing:.5px}header p{margin:4px 0 0;opacity:.85}
 main{display:flex;flex-wrap:wrap;gap:12px;padding:12px}
 section{background:#fff;border-radius:8px;padding:12px;flex:1;min-width:300px}
 input,select,button{padding:8px;margin:2px;font:inherit}
@@ -11,7 +12,7 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;paddin
 .m{background:#fff;padding:8px;border-radius:8px;max-width:80%;white-space:pre-wrap;overflow-wrap:anywhere}
 .customer{align-self:flex-end;background:#d9fdd3}
 </style>
-<header id="title">Dellivery NDR Rescue</header>
+<header><h1>📦 Dellivery</h1><p id="sub">NDR Rescue · Ops Console</p></header>
 <main>
 <section id="ops">
  <input id="token" type="password" placeholder="Ops token"><button id="load">Load</button>
@@ -29,7 +30,7 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;paddin
 <script>
 const $=id=>document.getElementById(id), customer=location.pathname==="/chat";
 let cid=new URLSearchParams(location.search).get("c");
-if(customer){$("ops").remove();$("tools").remove();$("title").textContent="Dellivery"}
+if(customer){$("ops").remove();$("tools").remove();$("sub").textContent="Welcome to Delivery Support! We are here to help you get your order."}
 async function api(url,body,post){
  const r=await fetch(url,{method:body||post?"POST":"GET",body:body&&JSON.stringify(body),
   headers:{"Content-Type":"application/json","X-Ops-Token":customer?"":$("token").value}});
@@ -40,7 +41,7 @@ async function show(){
  if(!cid)return;
  const msgs=await api("/api/chat/"+cid);
  $("log").replaceChildren(...msgs.map(m=>{const d=document.createElement("div");d.className="m "+m.sender;
-    const who={customer:customer?"You: ":"Customer: ",human:customer?"Agent: ":"You: "};
+  const who={customer:customer?"You: ":"Customer: ",human:customer?"Agent: ":"You: "};
   d.textContent=(who[m.sender]||"")+m.text;return d}));
  $("log").scrollTop=1e9}
 async function refresh(){
@@ -52,6 +53,7 @@ async function refresh(){
   tr.onclick=()=>{cid=c.id;$("link").href="/chat?c="+cid;show()};return tr}))}
 $("send").onclick=async()=>{const text=$("text").value.trim();if(!text||!cid)return;
  await api(customer?"/api/chat/"+cid:`/api/ops/${cid}/send`,{text});$("text").value="";show()};
+$("text").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!e.repeat)$("send").click()};
 if(!customer){
  $("load").onclick=$("status").onchange=refresh;
  $("take").onclick=async()=>{if(cid){await api(`/api/ops/${cid}/takeover`,null,true);refresh()}};
