@@ -1,32 +1,42 @@
-# Discovery Note: Dellivery NDR Rescue
+# Discovery note: Dellivery NDR Rescue
 
 ## Users
-- Ops head: wants to see how many shipments are rescued and at what cost.
-- NDR desk (40 people): monitors chats and takes over.
-- Customers: reply in English, Hinglish, Hindi or Tamil.
-- Brands: pay for every return.
+- **NDR desk (40 people, Gurugram; lead Fatima):** watches chats, takes over hard ones.
+- **Ops head (Ritu):** needs rescue numbers and cost per rescue.
+- **Customers:** Hinglish, Tamil, Hindi script or English; some angry.
+- **TMS engineer (Karan):** owns the API. **Brands:** pay for each return.
 
 ## Today's process
-The desk calls customers from a spreadsheet. It reaches about 35%,
-often after the shipment is already marked for return.
+The desk calls from a spreadsheet, reaches about 35%, usually after the parcel is marked for return. About 18% of COD shipments fail first time; each return costs ₹150–200.
 
-## Success metrics
-- RTO rate on pilot brands: 31% to below 24%
-- Re-attempt success: above 70%
-- Median time to resolve: under 2 hours
-- First contact: within 30 minutes of the failed attempt
-- Cost per rescued shipment: target Rs 10 or less
+## Success metrics (4 weeks, pilot brands)
+| Metric | Target |
+|---|---|
+| RTO rate | 31% → below 24% |
+| Re-attempt success | above 70% |
+| Median time to resolve | under 2 hours |
+| Contact after failed attempt | within 30 minutes |
+| Cost per rescued shipment | ₹10 or less |
 
 ## Scope
-Web chat, four languages, reschedule, address fix, prepaid switch,
-return confirmation, one reminder, TMS write-back, ops console.
+Web chat in four languages; reschedule, address fix, prepaid switch, return; confirmation before writing; one reminder then handoff; STOP; console with takeover.
 
-## Out of scope
-Real WhatsApp, voice calls, refunds, discounts, free delivery.
+**Not in this pilot:** real WhatsApp, voice calls, refunds or discounts, other languages, multiple server instances, per-brand settings.
 
-## Risks and mitigation
-- Double booking: idempotency keys and a status check.
-- Personal data reaching the LLM: mask it first.
-- Wrong date or address: confirm before writing.
-- TMS failures: retries with backoff.
-- Missed webhooks: polling.
+## Constraints from the kick-off
+30 requests a minute per key; random 500s; webhook drops events, so poll; re-attempts today to 3 days ahead, no Sundays; no customer numbers or addresses in third-party AI logs.
+
+## Trade-offs
+- Rules and templates first, LLM only for unclear timing: predictable and cheap, but less flexible.
+- Polling over webhooks: slower but reliable.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| Double booking after a lost response | Same idempotency key on retries |
+| Wrong reschedule | Confirm date and slot; timeline shows who confirmed |
+| Personal data reaching the LLM | Local filter; rule-based, so can miss cases |
+| Desk overload from handoffs | Track handoff rate daily |
+
+## Week 1 of a real rollout
+Contact rate, reply rate, time to first contact, handoff rate, wrong-reschedule complaints, STOP rate, and re-attempt success against the desk's calls on a comparable group.
