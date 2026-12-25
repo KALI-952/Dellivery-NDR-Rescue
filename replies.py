@@ -108,7 +108,7 @@ T = {
 }
 
 HINGLISH = set("kal parso aaj haan nahi hai aana bhejo dena subah shaam dopahar mein ko bhai "
-               "baad ghar karo din kya lo le lunga batao chahiye wapas maine tum paas".split())
+               "hoon rehne rhne mai bhr bahar abhi abb baad ghar karo din kya lo le lunga batao chahiye wapas maine tum paas".split())
 ENGLISH = set("tomorrow today morning afternoon evening yes please the deliver i is it you "
               "my want can what".split())
 
@@ -131,3 +131,10 @@ for _lang, _text in {
         "hi": "याद दिलाना: आपकी डिलीवरी अभी बाकी है। किस दिन और समय भेजें?",
         "ta": "நினைவூட்டல்: உங்கள் டெலிவரி நிலுவையில் உள்ளது. எந்த நாள், நேரம் வசதி?"}.items():
     T[_lang]["reminder"] = _text
+
+for _lang, _text in {
+        "en": "Sorry, we can only deliver from today up to 3 days ahead (not Sunday). Please choose a day in that time, or reply 'cancel' to return the order.",
+        "hinglish": "Maaf kijiye, delivery sirf aaj se agle 3 din tak ho sakti hai (Sunday nahi). Koi din chunein, ya order wapas karne ke liye 'cancel' likhein.",
+        "hi": "माफ़ कीजिए, डिलीवरी सिर्फ़ आज से अगले 3 दिन तक हो सकती है (रविवार नहीं)। कोई दिन चुनें, या ऑर्डर वापस करने के लिए 'cancel' लिखें।",
+        "ta": "மன்னிக்கவும், இன்று முதல் அடுத்த 3 நாட்களுக்குள் மட்டுமே டெலிவரி செய்ய முடியும் (ஞாயிறு இல்லை). ஒரு நாளைத் தேர்வு செய்யுங்கள், அல்லது ஆர்டரைத் திருப்பி அனுப்ப 'cancel' என அனுப்புங்கள்."}.items():
+    T[_lang]["later"] = _text

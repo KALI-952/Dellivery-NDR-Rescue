@@ -18,7 +18,7 @@ PROMISE = [r"discount", r"refund", r"cashback", r"free deliver", r"\boff\b.*%|%.
            r"छूट", r"रिफंड", r"தள்ளுபடி", r"பணத்தைத் திரும்ப"]
 PREPAID = [r"pay.*online", r"online.*pay", r"\bupi\b", r"prepaid", r"payment link", r"pay now",
            r"ऑनलाइन", r"ஆன்லைன"]
-RTO = [r"never ordered", r"^\s*no need( now| it)?\W*$", r"(don'?t|do not) need (it|this|the order|now)", r"not ordered", r"didn'?t order", r"don'?t want", r"cancel",
+RTO = [r"never ordered", r"\bre?h(e)?ne (do|de|dijiye)\b", r"रहने दो", r"^\s*no need( now| it)?\W*$", r"(don'?t|do not) need (it|this|the order|now)", r"not ordered", r"didn'?t order", r"don'?t want", r"cancel",
        r"return it", r"order hi nahi", r"nahi chahiye", r"wapas le", r"नहीं चाहिए",
        r"वापस ले", r"ऑर्डर नहीं किया", r"रद्द", r"வேண்டாம்", r"ஆர்டர் செய்யவில்லை", r"ரத்து"]
 OFFTOPIC = [r"cricket", r"match", r"score", r"good phone", r"phone batao", r"recommend",

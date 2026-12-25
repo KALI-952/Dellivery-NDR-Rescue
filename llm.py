@@ -1,7 +1,4 @@
-import json
-import logging
-import os
-import re
+import json, logging, os, re
 from datetime import datetime, timedelta, timezone
 import httpx
 
@@ -12,22 +9,22 @@ ADDRESS = re.compile(
     r"apartments?|near|landmark|address|pin|pincode|pata|paas|ghar number)\b"
     r"|पता|पिन|के पास|முகவரி|பின்", re.I)
 
-
 def is_sensitive(text):
     return len(re.findall(r"\d", text)) >= 4 or bool(ADDRESS.search(text))
 
-
 def understand(text):
-    """Returns {'day': 0-3 or None, 'slot': str or None}; {} if unavailable."""
+    """Returns {'day', 'slot', 'intent'}; {} if the LLM is unavailable."""
     key = os.getenv("LLM_API_KEY")
     if not key or is_sensitive(text):
         return {}
     today = datetime.now(IST).strftime("%A %d %B %Y")
     system = (
-        f"Today is {today} (India). A customer is rescheduling a delivery, writing "
-        "in English, Hindi, Hinglish or Tamil. Reply only with JSON: "
-        '{"day": 0|1|2|3|null, "slot": "morning"|"afternoon"|"evening"|null}. '
-        "day is days from today. Use null if not stated or unsure.")
+        f"Today is {today} (India). A customer replies about a failed delivery in English, "
+        "Hindi, Hinglish or Tamil, often with spelling shortcuts. Reply only with JSON: "
+        '{"day": 0|1|2|3|null, "slot": "morning"|"afternoon"|"evening"|null, '
+        '"intent": "cancel"|"away"|null}. day is days from today. '
+        "cancel: they do not want the order any more. "
+        "away: they cannot receive it within the next 3 days. Use null if unsure.")
     try:
         r = httpx.post(
             f"{os.environ['LLM_BASE_URL']}/chat/completions",
@@ -38,11 +35,10 @@ def understand(text):
                                {"role": "user", "content": text[:500]}]})
         r.raise_for_status()
         data = json.loads(r.json()["choices"][0]["message"]["content"])
-        day, slot = data.get("day"), data.get("slot")
-        return {
-            "day": day if type(day) is int and 0 <= day <= 3 else None,
-            "slot": slot if slot in ("morning", "afternoon", "evening") else None}
+        day, slot, intent = data.get("day"), data.get("slot"), data.get("intent")
+        return {"day": day if type(day) is int and 0 <= day <= 3 else None,
+                "slot": slot if slot in ("morning", "afternoon", "evening") else None,
+                "intent": intent if intent in ("cancel", "away") else None}
     except Exception as e:
-        # never log the message
-        log.warning("LLM failed: %s", type(e).__name__)
+        log.warning("LLM failed: %s", type(e).__name__)  # never log the message
         return {}

@@ -21,7 +21,18 @@ NO = ["no", "not", "nahi", "नहीं", "இல்லை"]
 ALIASES = {"kl": "kal", "tmrw": "tomorrow", "tmr": "tomorrow", "mrng": "morning",
            "mrg": "morning", "eve": "evening", "hn": "haan", "han": "haan"}
 FUZZY = ["subah", "shaam", "dopahar", "parso", "morning", "afternoon", "evening",
-         "tomorrow", "today"]
+         "tomorrow", "today", "saturday", "monday", "tuesday",
+         "wednesday", "thursday", "friday", "sunday"]
+WEEKDAYS = [["monday", "mon", "somvar", "सोमवार"], ["tuesday", "tue", "mangalvar", "मंगलवार"],
+            ["wednesday", "wed", "budhvar", "बुधवार"], [
+                "thursday", "thu", "guruvar", "गुरुवार"],
+            ["friday", "fri", "shukravar", "शुक्रवार"], [
+                "saturday", "sat", "shanivar", "शनिवार"],
+            ["sunday", "sund", "ravivar", "रविवार"]]
+NEW_ADDRESS = re.compile(
+    r"\b(new|nya|naya|change|badal\w*|update|wrong|galat)\b.{0,12}?\b(add|adr+es+|addres+|pata)\b"
+    r"|\b(add|adr+es+|addres+|pata)\b.{0,12}?\b(change|badal\w*|update)\b"
+    r"|नया पता|पता बदल|புதிய முகவரி", re.I)
 DONE = {"reattempt": "done", "address": "done_address",
         "payment-mode": "done_prepaid", "rto": "done_rto"}
 
@@ -49,6 +60,25 @@ def ask_to_confirm(conv, action, body, message):
     conv["pending"] = {"action": action, "body": body}
     conv["misses"] = 0
     return [message]
+
+
+def too_late(text):
+    """True if the customer asks for a date beyond the 3-day window."""
+    days = re.search(r"(\d+)\s*(days?\b|din\b|दिन|நாள்|நாட்கள்)", text, re.I)
+    if days and int(days.group(1)) > 3:
+        return True
+    return bool(re.search(r"bahar (hoon|hu|hun)|bhr (hoon|hu|hun)|out of (town|station)|next (week|month)|\bweeks?\b|agle (hafte|mahine)|हफ्ते|महीने|வாரம்|மாதம்",
+                          text, re.I))
+
+
+def later(conv, say):
+    """Explain the 3-day window; hand over only if the customer keeps asking."""
+    conv["pending"] = conv["day"] = None
+    conv["late"] = conv.get("late", 0) + 1
+    if conv["late"] >= 3:
+        conv["closed"] = True
+        return [say["human"]]
+    return [say["later"]]
 
 
 def serviceable(tms, pincode):
@@ -103,7 +133,12 @@ def handle(conv, text, tms):
         conv["pending"] = None
         return [say["stop"]]
     if conv["closed"]:
-        return []
+        # after a booking or address update the customer may still change things
+        done = conv.get("done")
+        wants_day = done == "address" and any(has(t, w) for _, w in DAYS)
+        if not (done in ("reattempt", "address") and (NEW_ADDRESS.search(text) or wants_day)):
+            return []
+        conv["closed"] = False
 
     kind = intent(text)
     if kind == "abuse":                      # close politely, never write
@@ -124,10 +159,14 @@ def handle(conv, text, tms):
             logging.warning("write failed: %s", type(e).__name__)
             return [say["fail"]]
         conv["closed"] = True
+        conv["done"], conv["pending"] = pending["action"], None
         return [say[DONE[pending["action"]]]]
 
     if address_bits.get("pincode") or address_bits.get("line1"):
         return collect_address(conv, address_bits, tms, say)
+    if NEW_ADDRESS.search(text):
+        conv["pending"], conv["address"] = None, {}
+        return [say["need_address"].format(missing="house number/area, landmark, pincode")]
     if kind == "prepaid":
         return ask_to_confirm(conv, "payment-mode", {"mode": "prepaid"}, say["confirm_prepaid"])
     if kind == "rto":
@@ -140,10 +179,26 @@ def handle(conv, text, tms):
 
     day = next((d for d, words in DAYS if has(t, words)), None)
     slot = next((s for s, words in SLOTS.items() if has(t, words)), None)
+    if day is None:
+        weekday = next((i for i, words in enumerate(
+            WEEKDAYS) if has(t, words)), None)
+        if weekday is not None:
+            offset = (weekday - datetime.now(IST).weekday()) % 7
+            if offset > 3:
+                return later(conv, say)
+            day = offset
+    if day is None and too_late(text):
+        return later(conv, say)
     if (day is None or slot is None) and len(t.split()) > 1:
         found = understand(text)
         day = found.get("day") if day is None else day
         slot = slot or found.get("slot")
+        # still needs a "yes"
+        if day is None and found.get("intent") == "cancel":
+            return ask_to_confirm(conv, "rto", {"reason": "Customer declined the order"},
+                                  say["confirm_rto"])
+        if day is None and found.get("intent") == "away":
+            return later(conv, say)
 
     conv["pending"] = None
     if day is None and not slot:

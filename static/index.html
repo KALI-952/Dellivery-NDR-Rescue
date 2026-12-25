@@ -1,63 +1,104 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NDR Rescue</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Dellivery Support</title>
 <style>
-body{font:15px system-ui,sans-serif;margin:0;background:#efeae2;color:#111}
-header{background:#075e54;color:#fff;padding:16px;text-align:center}
-header h1{margin:0;font-size:26px;letter-spacing:.5px}header p{margin:4px 0 0;opacity:.85}
-main{display:flex;flex-wrap:wrap;gap:12px;padding:12px}
-section{background:#fff;border-radius:8px;padding:12px;flex:1;min-width:300px}
-input,select,button{padding:8px;margin:2px;font:inherit}
-table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;padding:6px;cursor:pointer}
-#log{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px;background:#efeae2;padding:8px}
-.m{background:#fff;padding:8px;border-radius:8px;max-width:80%;white-space:pre-wrap;overflow-wrap:anywhere}
-.customer{align-self:flex-end;background:#d9fdd3}
-</style>
-<header><h1>📦 Dellivery</h1><p id="sub">NDR Rescue · Ops Console</p></header>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#14201d;--mute:#66756f;--line:#e2e8e5;--brand:#0b6b5d;--mine:#d9fdd3;--chat:#efeae2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1513;--card:#17211e;--ink:#e8efec;--mute:#93a39d;--line:#27342f;--brand:#14977f;--mine:#145c4b;--chat:#101916;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--brand);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:21px}header p{margin:2px 0 0;font-size:13px;opacity:.85}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+button{cursor:pointer;font-weight:600}button.main{background:var(--brand);color:#fff;border-color:var(--brand)}button:disabled{opacity:.5;cursor:default}
+header input,header button{color:var(--ink)}
+#cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:12px 12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}.card b{display:block;font-size:22px}.card span{color:var(--mute);font-size:12px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:380px 1fr;gap:12px;padding:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.bar{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:center}.bar input{flex:1;min-width:0}
+#list{overflow:auto;flex:1}.row{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:500}.row.on{background:var(--bg);box-shadow:inset 3px 0 var(--brand)}
+.tag{font-size:12px;padding:2px 9px;border-radius:99px;background:#8883}.rescued{background:#1a9c5a33}.rto{background:#d9822b33}.human{background:#3b7ddd33}.needs_attention,.opted_out{background:#d64b4b33}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--chat)}
+.m{max-width:75%;padding:9px 13px;border-radius:12px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start;box-shadow:0 1px 1px #0002}
+.m small{display:block;color:var(--mute);font-size:11px;font-weight:700}.m.right{align-self:flex-end;background:var(--mine)}
+.empty{margin:auto;color:var(--mute);text-align:center}
+#quick{display:flex;gap:8px;padding:8px 10px 0;flex-wrap:wrap}#quick button{border-radius:99px;font-weight:500}
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#b3372f;color:#fff;padding:10px 16px;border-radius:8px}
+body.customer main{grid-template-columns:minmax(0,720px);justify-content:center}
+@media(max-width:800px){body{height:auto;min-height:100dvh}body.customer{height:100dvh}#cards{grid-template-columns:repeat(2,1fr)}main{grid-template-columns:1fr}body:not(.customer) .panel{height:70dvh}}
+</style></head><body>
+<header><div><h1>📦 Dellivery</h1><p id="sub">NDR Rescue · Ops Console</p></div>
+<div class="ops"><input id="token" type="password" placeholder="Ops token"> <button id="load">Sign in</button></div></header>
+<div id="cards" class="ops"></div>
 <main>
-<section id="ops">
- <input id="token" type="password" placeholder="Ops token"><button id="load">Load</button>
- <input id="awb" placeholder="AWB"><button id="new">Start chat</button>
- <select id="status"><option value="">All</option><option>open</option><option>rescued</option><option>rto</option>
- <option>human</option><option>needs_attention</option><option>opted_out</option><option>closed</option></select>
- <p id="metrics"></p><table id="list"></table>
+<section class="panel ops">
+ <div class="bar"><input id="search" placeholder="Search or enter AWB"><button id="new" class="main">Start chat</button></div>
+ <div class="bar"><select id="status" style="flex:1"><option value="">All statuses</option><option>open</option><option>rescued</option><option>rto</option><option>human</option><option>needs_attention</option><option>opted_out</option><option>closed</option></select></div>
+ <div id="list"><p class="empty">Sign in to see shipments.</p></div>
 </section>
-<section>
- <div id="tools"><button id="take">Take over</button> <a id="link" target="_blank">Customer link</a></div>
- <div id="log"></div>
- <input id="text" placeholder="Type a message" style="width:70%"><button id="send">Send</button>
+<section class="panel">
+ <div class="bar ops"><b id="name" style="flex:1">No chat selected</b><button id="copy" disabled>Copy customer link</button><button id="take" disabled>Take over</button></div>
+ <div id="log"><p class="empty">Select a shipment to view the conversation.</p></div>
+ <div id="quick" hidden></div>
+ <div class="bar"><input id="text" placeholder="Type a message" maxlength="2000"><button id="send" class="main">Send</button></div>
 </section>
 </main>
+<div id="toast" hidden></div>
 <script>
 const $=id=>document.getElementById(id), customer=location.pathname==="/chat";
-let cid=new URLSearchParams(location.search).get("c");
-if(customer){$("ops").remove();$("tools").remove();$("sub").textContent="Welcome to Delivery Support! We are here to help you get your order."}
-async function api(url,body,post){
- const r=await fetch(url,{method:body||post?"POST":"GET",body:body&&JSON.stringify(body),
+let cid=new URLSearchParams(location.search).get("c"), seen="", busy=false;
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+function toast(t){$("toast").textContent=t;$("toast").hidden=false;setTimeout(()=>$("toast").hidden=true,3500)}
+async function api(url,body,method){
+ const r=await fetch(url,{method:method||(body?"POST":"GET"),body:body&&JSON.stringify(body),
   headers:{"Content-Type":"application/json","X-Ops-Token":customer?"":$("token").value}});
  const data=await r.json().catch(()=>({}));
- if(!r.ok){alert(data.detail||"Error "+r.status);throw 0}
+ if(!r.ok){toast(r.status===401?"Wrong ops token":typeof data.detail==="string"?data.detail:"Something went wrong ("+r.status+")");throw new Error(r.status)}
  return data}
 async function show(){
  if(!cid)return;
- const msgs=await api("/api/chat/"+cid);
- $("log").replaceChildren(...msgs.map(m=>{const d=document.createElement("div");d.className="m "+m.sender;
-  const who={customer:customer?"You: ":"Customer: ",human:customer?"Agent: ":"You: "};
-  d.textContent=(who[m.sender]||"")+m.text;return d}));
- $("log").scrollTop=1e9}
+ const id=cid, msgs=await api("/api/chat/"+id), key=id+JSON.stringify(msgs);
+ if(id!==cid||key===seen)return;
+ seen=key;
+ const who={customer:customer?"You":"Customer",human:customer?"Agent":"You",agent:customer?"Dellivery":"Bot",reminder:"Reminder"};
+ $("log").replaceChildren(...msgs.map(m=>{
+  const right=customer?m.sender==="customer":m.sender!=="customer", d=el("div","m"+(right?" right":""));
+  d.append(el("small","",who[m.sender]),m.text);return d}));
+ $("log").scrollTop=$("log").scrollHeight}
+function open_(id,awb){cid=id;$("name").textContent=awb;$("copy").disabled=$("take").disabled=false;show();refresh()}
 async function refresh(){
  if(customer||!$("token").value)return;
- const d=await api(`/api/ops/overview?status=${$("status").value}&awb=${encodeURIComponent($("awb").value)}`),m=d.metrics;
- $("metrics").textContent=`Contacted ${m.contacted} · Replied ${m.replied} · Resolved ${m.resolved} · Rescued ${m.rescued_pct}% · Median ${m.median_minutes??"-"} min`;
- $("list").replaceChildren(...d.conversations.map(c=>{const tr=document.createElement("tr");
-  for(const v of [c.awb,c.status])tr.insertCell().textContent=v;
-  tr.onclick=()=>{cid=c.id;$("link").href="/chat?c="+cid;show()};return tr}))}
-$("send").onclick=async()=>{const text=$("text").value.trim();if(!text||!cid)return;
- await api(customer?"/api/chat/"+cid:`/api/ops/${cid}/send`,{text});$("text").value="";show()};
-$("text").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!e.repeat)$("send").click()};
-if(!customer){
- $("load").onclick=$("status").onchange=refresh;
- $("take").onclick=async()=>{if(cid){await api(`/api/ops/${cid}/takeover`,null,true);refresh()}};
- $("new").onclick=async()=>{const d=await api("/api/ops/start/"+encodeURIComponent($("awb").value.trim()),null,true);
-  cid=d.id;$("awb").value="";$("link").href="/chat?c="+cid;show();refresh()}}
+ const q=$("search").value.trim().toUpperCase();
+ const d=await api(`/api/ops/overview?status=${$("status").value}&awb=${encodeURIComponent(q)}`),m=d.metrics;
+ $("cards").replaceChildren(...[["Contacted",m.contacted],["Replied",m.replied],["Resolved",m.resolved],["Rescued",m.rescued_pct+"%"],["Median time",m.median_minutes==null?"–":m.median_minutes+" min"]]
+  .map(([label,v])=>{const c=el("div","card");c.append(el("b","",v),el("span","",label));return c}));
+ $("list").replaceChildren(...d.conversations.map(c=>{
+  const row=el("button","row"+(c.id===cid?" on":""));
+  row.append(el("span","",c.awb),el("span","tag "+c.status,c.status.replace("_"," ")));
+  row.onclick=()=>open_(c.id,c.awb);return row}));
+ if(!d.conversations.length)$("list").append(el("p","empty","No matching shipments."))}
+async function send(){
+ const text=$("text").value.trim();
+ if(!text||!cid||busy)return;
+ busy=true;$("send").disabled=true;
+ try{await api(customer?"/api/chat/"+cid:`/api/ops/${cid}/send`,{text});$("text").value="";await show()}
+ finally{busy=false;$("send").disabled=false;$("text").focus()}}
+$("send").onclick=send;
+$("text").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!e.repeat)send()};
+if(customer){
+ document.body.className="customer";
+ document.querySelectorAll(".ops").forEach(e=>e.hidden=true);
+ $("sub").textContent="Welcome to Dellivery Support! We are here to help you get your order.";
+ $("quick").hidden=false;
+ for(const t of ["Tomorrow morning","Kal shaam","Yes","Cancel order"]){
+  const b=el("button","",t);b.onclick=()=>{$("text").value=t;send()};$("quick").append(b)}
+}else{
+ try{$("token").value=sessionStorage.getItem("ops")||""}catch(e){}
+ $("load").onclick=async()=>{await refresh();try{sessionStorage.setItem("ops",$("token").value)}catch(e){}};
+ $("status").onchange=$("search").oninput=refresh;
+ $("take").onclick=async()=>{await api(`/api/ops/${cid}/takeover`,null,"POST");toast("You are now handling this chat");refresh()};
+ $("copy").onclick=async()=>{await navigator.clipboard.writeText(location.origin+"/chat?c="+cid);$("copy").textContent="Copied ✓";setTimeout(()=>$("copy").textContent="Copy customer link",1500)};
+ $("new").onclick=async()=>{const awb=$("search").value.trim().toUpperCase();if(!awb)return toast("Enter an AWB first");
+  const d=await api("/api/ops/start/"+encodeURIComponent(awb),null,"POST");$("search").value="";open_(d.id,awb)};
+ refresh()}
 show();setInterval(show,4000);setInterval(refresh,10000);
-</script>
+</script></body></html>
