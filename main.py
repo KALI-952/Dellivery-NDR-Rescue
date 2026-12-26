@@ -31,7 +31,7 @@ app.include_router(ops.router)
 
 @app.get("/", include_in_schema=False)
 def home():
-    return RedirectResponse("/docs")
+    return RedirectResponse("/console")
 
 
 class Start(BaseModel):
