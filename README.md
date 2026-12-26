@@ -4,6 +4,31 @@ An agent that contacts customers after a failed cash-on-delivery attempt, fixes 
 
 **Live:** https://dellivery-ndr-rescue-vewq.onrender.com (`/console`, `/docs`)
 
+## Test login
+Console: https://dellivery-ndr-rescue-vewq.onrender.com/console
+Demo ops token: `demo-be48d6f2e5e6`
+It only opens mock sandbox data. Sign in, choose a shipment (or type an AWB and click Start chat), then open the customer link.
+The free server may take about a minute to wake.
+
+## Feature status
+| Requirement | Status |
+|---|---|
+| M1 Discovery note (`docs/discovery.md`) | Done |
+| M2 TMS client: retries, backoff, rate limit, pagination, idempotency | Done; automated tests use a fake TMS |
+| M3 Conversation agent, four languages, one reminder | Done; unusual wording can be missed |
+| M4 Write-back and timeline | Done |
+| M5 Ops console, takeover, metrics | Done |
+| M6 Masking, no promises, STOP | Done; masking is rule-based |
+| G1 Eval on 300 samples, cost estimate | Partial: offline, without the LLM; cost not measured |
+| G2 Per-brand config | Not built |
+| Bonus: pincode check, Hindi and Tamil script replies | Done |
+| Bonus: voice call | Not built |
+
+## AI usage log
+- **Build assistant:** Claude was used for planning, wrote most of the code, tests and documents, and helped debug.
+- **My work:** setup, applying the code, configuration, deployment, testing the live app and reporting failures (for example weekday names and address changes).
+- **Inside the product:** `openai/gpt-oss-20b` on Groq reads day, time, cancel or away from unclear messages. It does not write replies or call the TMS itself.
+
 ## How it works
 TMS poller → conversation → rules (LLM only for unclear day/time) → customer confirms → idempotent TMS write → timeline → ops console
 
@@ -16,6 +41,7 @@ TMS poller → conversation → rules (LLM only for unclear day/time) → custom
 | `poller.py`, `ops.py`, `static/` | Polling, console, web chat |
 
 ## Run
+Copy `.env.example` to `.env` and fill it in.
 ```
 python -m venv .venv
 .venv\Scripts\activate
