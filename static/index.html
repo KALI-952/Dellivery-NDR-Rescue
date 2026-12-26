@@ -32,7 +32,7 @@ body.customer main{grid-template-columns:minmax(0,720px);justify-content:center}
 <main>
 <section class="panel ops">
  <div class="bar"><input id="search" placeholder="Search or enter AWB"><button id="new" class="main">Start chat</button></div>
- <div class="bar"><select id="status" style="flex:1"><option value="">All statuses</option><option>open</option><option>rescued</option><option>rto</option><option>human</option><option>needs_attention</option><option>opted_out</option><option>closed</option></select></div>
+ <div class="bar"><select id="status" style="flex:1"><option value="">All statuses</option><option>replied</option><option>resolved</option><option>open</option><option>rescued</option><option>rto</option><option>human</option><option>needs_attention</option><option>opted_out</option><option>closed</option></select></div>
  <div id="list"><p class="empty">Sign in to see shipments.</p></div>
 </section>
 <section class="panel">
@@ -69,8 +69,9 @@ async function refresh(){
  if(customer||!$("token").value)return;
  const q=$("search").value.trim().toUpperCase();
  const d=await api(`/api/ops/overview?status=${$("status").value}&awb=${encodeURIComponent(q)}`),m=d.metrics;
- $("cards").replaceChildren(...[["Contacted",m.contacted],["Replied",m.replied],["Resolved",m.resolved],["Rescued",m.rescued_pct+"%"],["Median time",m.median_minutes==null?"–":m.median_minutes+" min"]]
-  .map(([label,v])=>{const c=el("div","card");c.append(el("b","",v),el("span","",label));return c}));
+ $("cards").replaceChildren(...[["Contacted",m.contacted,""],["Replied",m.replied,"replied"],["Resolved",m.resolved,"resolved"],["Rescued",m.rescued_pct+"%","rescued"],["Median time",m.median_minutes==null?"–":m.median_minutes+" min"]]
+  .map(([label,v,filter])=>{const c=el("div","card");c.append(el("b","",v),el("span","",label));
+   if(filter!==undefined){c.style.cursor="pointer";c.onclick=()=>{$("status").value=filter;refresh()}}return c}));
  $("list").replaceChildren(...d.conversations.map(c=>{
   const row=el("button","row"+(c.id===cid?" on":""));
   row.append(el("span","",c.awb),el("span","tag "+c.status,c.status.replace("_"," ")));

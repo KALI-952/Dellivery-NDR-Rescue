@@ -64,8 +64,14 @@ def overview(status: str = "", awb: str = ""):
                "resolved": len(times),
                "rescued_pct": round(100 * rescued / len(contacted), 1) if contacted else 0,
                "median_minutes": statistics.median(times) if times else None}
-    shown = [r for r in rows if (
-        not status or r["status"] == status) and awb in r["awb"]]
+
+    def matches(r):
+        if status == "replied":
+            return r["replied"] and r["status"] != "skipped"
+        if status == "resolved":
+            return r["status"] in ("rescued", "rto")
+        return not status or r["status"] == status
+    shown = [r for r in rows if matches(r) and awb in r["awb"]]
     return {"metrics": metrics, "conversations": shown[::-1][:200]}
 
 
@@ -97,6 +103,16 @@ def send(cid: str, body: Text):
         raise HTTPException(
             409, "Take over first (or the customer has opted out)")
     return {"ok": True}
+
+
+@router.post("/api/ops/reset")
+def reset(x_admin_token: str = Header(default="")):
+    """Works only while ADMIN_TOKEN is set. The demo ops token cannot do this."""
+    token = os.getenv("ADMIN_TOKEN", "")
+    if not token or not hmac.compare_digest(x_admin_token.encode(), token.encode()):
+        raise HTTPException(401)
+    db.reset_all()
+    return {"cleared": True}
 
 # Customer side: the random conversation id works as the private chat link.
 
