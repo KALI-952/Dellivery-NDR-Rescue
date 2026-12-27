@@ -18,7 +18,8 @@ SLOTS = {"morning": ["morning", "subah", "सुबह", "காலை"],
 YES = ["yes", "haan", "correct", "ok", "okay",
        "sahi", "हाँ", "हां", "सही", "ஆம்", "சரி"]
 NO = ["no", "not", "nahi", "नहीं", "இல்லை"]
-ALIASES = {"mngl": "mangalvar", "mangal": "mangalvar", "sun": "sunday", "budh": "budhvar",
+ALIASES = {"y": "yes", "ya": "yes", "yup": "yes", "yess": "yes", "yeah": "yes", "haa": "haan",
+           "ha": "haan", "hnji": "haan", "n": "no", "mngl": "mangalvar", "mangal": "mangalvar", "sun": "sunday", "budh": "budhvar",
            "kl": "kal", "tmrw": "tomorrow", "tmr": "tomorrow", "mrng": "morning",
            "mrg": "morning", "eve": "evening", "hn": "haan", "han": "haan"}
 FUZZY = ["subah", "shaam", "dopahar", "parso", "morning", "afternoon", "evening",
@@ -48,6 +49,8 @@ def has(text, words):
 
 
 def fix(word):
+    # "haaaaan" -> "han", "yesss" -> "yes"
+    word = re.sub(r"([^\W\d_])\1{2,}", r"\1", word)
     if word in ALIASES:
         return ALIASES[word]
     if len(word) >= 4:
@@ -127,6 +130,19 @@ def collect_address(conv, found, tms, say):
     return ask_to_confirm(conv, "address", body, say["confirm_address"].format(address=text))
 
 
+def commit(conv, pending, tms, say):
+    """The only place a confirmed action is written to the TMS."""
+    try:
+        tms.write(conv["awb"], pending["action"],
+                  pending["body"], conv["ndr_id"])
+    except Exception as e:
+        logging.warning("write failed: %s", type(e).__name__)
+        return [say["fail"]]
+    conv["closed"] = True
+    conv["done"], conv["pending"] = pending["action"], None
+    return [say[DONE[pending["action"]]]]
+
+
 def handle(conv, text, tms):
     t = clean(text)
     conv["lang"] = detect(text, t, conv.get("lang", "en"))
@@ -166,15 +182,7 @@ def handle(conv, text, tms):
                 missing="house number/area, landmark, pincode"))
         return replies
     if pending and has(t, YES) and not has(t, NO) and not address_bits.get("pincode"):
-        try:
-            tms.write(conv["awb"], pending["action"],
-                      pending["body"], conv["ndr_id"])
-        except Exception as e:
-            logging.warning("write failed: %s", type(e).__name__)
-            return [say["fail"]]
-        conv["closed"] = True
-        conv["done"], conv["pending"] = pending["action"], None
-        return [say[DONE[pending["action"]]]]
+        return commit(conv, pending, tms, say)
 
     if address_bits.get("pincode") or address_bits.get("line1"):
         return collect_address(conv, address_bits, tms, say)
@@ -214,6 +222,20 @@ def handle(conv, text, tms):
         if day is None and found.get("intent") == "away":
             return later(conv, say)
 
+    if day is None and not slot and pending and not has(t, NO):
+        # any other wording: the LLM judges it; one stray letter is never enough
+        answer = understand(text).get(
+            "confirm") if len(t.strip()) > 1 else None
+        if answer == "yes":
+            return commit(conv, pending, tms, say)
+        if answer == "no":
+            conv["pending"] = None
+            return [say["ask"]]
+        conv["misses"] = conv.get("misses", 0) + 1
+        if conv["misses"] >= 3:
+            conv["closed"] = True             # ops takes over
+            return [say["human"]]
+        return [say["yesno"]]                 # keep the pending action
     conv["pending"] = None
     if day is None and not slot:
         conv["misses"] = conv.get("misses", 0) + 1
