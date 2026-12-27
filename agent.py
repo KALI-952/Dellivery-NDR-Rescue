@@ -18,11 +18,13 @@ SLOTS = {"morning": ["morning", "subah", "सुबह", "காலை"],
 YES = ["yes", "haan", "correct", "ok", "okay",
        "sahi", "हाँ", "हां", "सही", "ஆம்", "சரி"]
 NO = ["no", "not", "nahi", "नहीं", "இல்லை"]
-ALIASES = {"kl": "kal", "tmrw": "tomorrow", "tmr": "tomorrow", "mrng": "morning",
+ALIASES = {"mngl": "mangalvar", "mangal": "mangalvar", "sun": "sunday", "budh": "budhvar",
+           "kl": "kal", "tmrw": "tomorrow", "tmr": "tomorrow", "mrng": "morning",
            "mrg": "morning", "eve": "evening", "hn": "haan", "han": "haan"}
 FUZZY = ["subah", "shaam", "dopahar", "parso", "morning", "afternoon", "evening",
          "tomorrow", "today", "saturday", "monday", "tuesday",
-         "wednesday", "thursday", "friday", "sunday"]
+         "wednesday", "thursday", "friday", "sunday", "mangalvar", "somvar", "budhvar", "guruvar",
+         "shukravar", "shanivar", "ravivar"]
 WEEKDAYS = [["monday", "mon", "somvar", "सोमवार"], ["tuesday", "tue", "mangalvar", "मंगलवार"],
             ["wednesday", "wed", "budhvar", "बुधवार"], [
                 "thursday", "thu", "guruvar", "गुरुवार"],
@@ -30,9 +32,13 @@ WEEKDAYS = [["monday", "mon", "somvar", "सोमवार"], ["tuesday", "tue"
                 "saturday", "sat", "shanivar", "शनिवार"],
             ["sunday", "sund", "ravivar", "रविवार"]]
 NEW_ADDRESS = re.compile(
-    r"\b(new|nya|naya|change|badal\w*|update|wrong|galat)\b.{0,12}?\b(add|adr+es+|addres+|pata)\b"
+    r"\b(new|nya|naya|change|badal\w*|update|wrong|galat|dusr\w*|doosr\w*|another|other|different)\b.{0,12}?\b(add|adr+es+|addres+|pata)\b"
     r"|\b(add|adr+es+|addres+|pata)\b.{0,12}?\b(change|badal\w*|update)\b"
-    r"|नया पता|पता बदल|புதிய முகவரி", re.I)
+    r"|दूसरे पते|दूसरा पता|नया पता|पता बदल|புதிய முகவரி", re.I)
+NEW_NUMBER = re.compile(
+    r"\b(new|nya|naya|dusr\w*|doosr\w*|another|other|alternate|change)\s+(contact|mobile|phone|number)\b"
+    r"|\b(contact|mobile|phone|number)\s+(no\.?\s+)?(change|badal\w*|update|doon|dun|du|dena|deta)\b"
+    r"|दूसरा नंबर|नंबर बदल|வேறு எண்", re.I)
 DONE = {"reattempt": "done", "address": "done_address",
         "payment-mode": "done_prepaid", "rto": "done_rto"}
 
@@ -151,6 +157,14 @@ def handle(conv, text, tms):
 
     pending = conv["pending"]
     address_bits = parse_address(text)
+    if NEW_NUMBER.search(text) and not address_bits.get("pincode"):
+        conv["pending"] = None
+        replies = [say["no_number"]]
+        if NEW_ADDRESS.search(text):
+            conv["address"] = {}
+            replies.append(say["need_address"].format(
+                missing="house number/area, landmark, pincode"))
+        return replies
     if pending and has(t, YES) and not has(t, NO) and not address_bits.get("pincode"):
         try:
             tms.write(conv["awb"], pending["action"],

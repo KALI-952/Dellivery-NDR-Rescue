@@ -138,3 +138,10 @@ for _lang, _text in {
         "hi": "माफ़ कीजिए, डिलीवरी सिर्फ़ आज से अगले 3 दिन तक हो सकती है (रविवार नहीं)। कोई दिन चुनें, या ऑर्डर वापस करने के लिए 'cancel' लिखें।",
         "ta": "மன்னிக்கவும், இன்று முதல் அடுத்த 3 நாட்களுக்குள் மட்டுமே டெலிவரி செய்ய முடியும் (ஞாயிறு இல்லை). ஒரு நாளைத் தேர்வு செய்யுங்கள், அல்லது ஆர்டரைத் திருப்பி அனுப்ப 'cancel' என அனுப்புங்கள்."}.items():
     T[_lang]["later"] = _text
+
+for _lang, _text in {
+        "en": "Sorry, I can't change the phone number. I can change the delivery address or the delivery day and time.",
+        "hinglish": "Maaf kijiye, phone number badla nahi ja sakta. Delivery address ya din aur time badal sakte hain.",
+        "hi": "माफ़ कीजिए, फ़ोन नंबर बदला नहीं जा सकता। डिलीवरी का पता या दिन और समय बदल सकते हैं।",
+        "ta": "மன்னிக்கவும், தொலைபேசி எண்ணை மாற்ற இயலாது. டெலிவரி முகவரி அல்லது நாள், நேரத்தை மாற்றலாம்."}.items():
+    T[_lang]["no_number"] = _text
