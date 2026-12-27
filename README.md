@@ -24,10 +24,10 @@ The free server may take about a minute to wake.
 | Bonus: pincode check, Hindi and Tamil script replies | Done |
 | Bonus: voice call | Not built |
 
-## AI usage log
+## Contributions & Workflow
 
 - **My work:** Responsible for initial setup, core logic implementation, system configuration, deployment, and live application testing.
-- **Build assistant:** Claude was used for documentation and helped in debugging.
+- **Build assistant:** Claude was used as AI assistance for documentation and debugging.
 - **Inside the product:** `openai/gpt-oss-20b` on Groq reads day, time, cancel or away from unclear messages. It does not write replies or call the TMS itself.
 
 ## How it works
