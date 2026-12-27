@@ -25,8 +25,9 @@ The free server may take about a minute to wake.
 | Bonus: voice call | Not built |
 
 ## AI usage log
-- **Build assistant:** Claude was used for planning, wrote most of the code, tests and documents, and helped debug.
-- **My work:** setup, applying the code, configuration, deployment, testing the live app and reporting failures (for example weekday names and address changes).
+
+- **My work:** setup,logic and applying the code, configuration, deployment, testing the live app
+- **Build assistant:** Claude was used for documentation and helped in debugging.
 - **Inside the product:** `openai/gpt-oss-20b` on Groq reads day, time, cancel or away from unclear messages. It does not write replies or call the TMS itself.
 
 ## How it works
